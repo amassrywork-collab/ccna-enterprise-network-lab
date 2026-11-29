@@ -1,4 +1,4 @@
-# CCNA Enterprise Network Lab
+# ![CCNA Enterprise Network Lab · Cisco Packet Tracer](docs/images/readme-banner.png)
 
 A Cisco Packet Tracer final project that models a multi-site enterprise network. Two branches use VLANs and router-on-a-stick, Router0 exchanges routes with four WAN peers over OSPF, and a separate LAN uses HSRP for gateway redundancy. The lab includes a simulated external server for testing access policies and PAT.
 
@@ -6,9 +6,7 @@ A Cisco Packet Tracer final project that models a multi-site enterprise network.
 
 **Lab inventory** · 5 routers · 9 switches · 18 wired PCs · 1 server · 41 links
 
-![Packet Tracer topology showing the two branch LANs, Router0, the HSRP LAN, and Server0](docs/images/packet-tracer-topology.png)
-
-*Packet Tracer topology from Figure 01 of the engineering notebook.*
+[Open the lab](#open-the-lab) · [View the topology](#network-design) · [Engineering notebook](docs/engineering-notebook.pdf) · [Validation checklist](docs/validation.md)
 
 ## Open the lab
 
@@ -20,6 +18,10 @@ A Cisco Packet Tracer final project that models a multi-site enterprise network.
 The `.pkt` is the supplied simulator project and may retain lab-only device or service credentials. Keep it in an isolated Packet Tracer environment.
 
 ## Network design
+
+![Packet Tracer topology showing the two branch LANs, Router0, the HSRP LAN, and Server0](docs/images/packet-tracer-topology.png)
+
+*Packet Tracer topology from Figure 01 of the engineering notebook.*
 
 | Area | Design |
 | --- | --- |
