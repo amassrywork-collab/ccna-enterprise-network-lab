@@ -1,0 +1,9 @@
+# Local Packet Tracer working copies and backups
+/packet-tracer/*.pkt
+!/packet-tracer/enterprise-network.pkt
+*.bak
+*.tmp
+
+# Operating-system files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1857 @@
+بسم الله الرحمن الرحيم
+CCNA FINAL PROJECT — ENTERPRISE NETWORK INFRASTRUCTURE & SECURITY
+Device-by-device IOS implementation | Packet Tracer 9.0.1
+Revision 1.0 | 29 November 2026 | UTF-8
+Repository copy | Credential values replaced with placeholders
+Replace angle-bracket credential placeholders before applying command blocks.
+
+الهدف: تنفيذ المشروع النهائي الموجود في Final Project(1).pkt خطوة بخطوة،
+ثم توثيقه في مرجع هندسي بنفس هوية Big Lab. هذا الملف TXT للأوامر وليس PDF.
+
+المصادر: Final Project(1).pkt (فحص بنية الملف والتوصيلات والإعدادات المحفوظة)،
+صورة Final Project، Big Lab(1).pkt، BigLab(1).txt، ومرجع Big Lab PDF.
+تم استخراج أسماء المنافذ الفعلية ونهايات DCE من ملف Final Project نفسه.
+لم تُشغَّل المحاكاة هنا؛ النتائج أدناه متوقعة ويجب إثباتها في Packet Tracer.
+لم يتم تعديل ملف PKT الأصلي.
+
+طريقة العمل:
+- افتح ../packet-tracer/enterprise-network.pkt ثم احفظ نسخة عمل باسم Final_Project_Implementation.pkt عبر Save As.
+- اتبع الموديولات بالترتيب. افتح CLI للجهاز المحدد في عنوان كل كتلة.
+- انسخ فقط ما بين BEGIN CLI وEND CLI، لا تنسخ العلامات أو الشرح.
+- إذا ظهرت Continue with configuration dialog? اكتب no ثم Enter.
+- كل كتلة إعداد تبدأ من وضع > أو # وتنتهي بـ #. إذا كنت في config اكتب end أولاً.
+- لا تلصق كتلة جهاز في جهاز آخر. لا تكمل عند ظهور Invalid input أو خطأ.
+- أوامر show والاختبارات من وضع #، لا تحتاج configure terminal.
+- التقط صور التحقق المذكورة في كل مرحلة لتوثيق المشروع، واحفظ نسخة مرحلية.
+
+INDEX
+00 Topology, port inventory & design decisions
+01 Basic device configuration
+02 VLANs, access ports & trunks
+03 EtherChannel — LACP
+04 Rapid-PVST & Port Security
+05 WAN addressing & serial DCE
+06 Router-on-a-Stick / HSRP LAN interfaces
+07 HSRP gateway redundancy
+08 DHCP & client setup
+09 OSPF process 10, area 0
+10 Server segment & PAT
+11 Extended ACLs
+12 SSH / optional switch management
+13 End-to-end tests, failover, troubleshooting & save
+14 Documentation evidence and optional unresolved networks
+==============================================================================
+MODULE 00 — Topology, port inventory & design decisions
+==============================================================================
+الخريطة التالية مستخرجة من ملف المشروع وليست تخميناً من صورة المنافذ.
+Network zones
+LEFT:   Router4 — Switch4 (distribution), Switch2 & Switch3 (access)
+RIGHT:  Router3 — Switch5 (distribution), Switch6 & Switch7 (access)
+BOTTOM: Router1 — Switch0 — Switch1 — Router2 (HSRP shared LAN)
+CORE:   Router0 (4 serial spokes + external server Ethernet)
+SERVER: Router0 — Switch8 — Server0
+ENDPOINTS: PC0–PC17 (18 wired PCs), Laptop3/4/5 (unconnected wireless)
+
+Physical links (all 41 network cables in file):
+Router4   Serial0/1/0             <-> Router0   Serial0/1/0             | DCE: Router4
+Router0   Serial0/1/1             <-> Router3   Serial0/1/1             | DCE: Router0
+Router0   Serial0/2/0             <-> Router1   Serial0/2/0             | DCE: Router0
+Router0   Serial0/2/1             <-> Router2   Serial0/2/1             | DCE: Router0
+Router1   GigabitEthernet0/0/0    <-> Switch0   GigabitEthernet0/1
+Router2   GigabitEthernet0/0/0    <-> Switch1   GigabitEthernet0/1
+Router4   GigabitEthernet0/0/0    <-> Switch4   GigabitEthernet0/1
+Router3   GigabitEthernet0/0/0    <-> Switch5   GigabitEthernet0/1
+Router0   GigabitEthernet0/0/0    <-> Switch8   GigabitEthernet0/1
+Switch0   GigabitEthernet0/2      <-> Switch1   GigabitEthernet0/2
+Switch0   FastEthernet0/20        <-> PC12      FastEthernet0
+Switch0   FastEthernet0/21        <-> PC13      FastEthernet0
+Switch0   FastEthernet0/22        <-> PC14      FastEthernet0
+Switch1   FastEthernet0/20        <-> PC15      FastEthernet0
+Switch1   FastEthernet0/21        <-> PC16      FastEthernet0
+Switch1   FastEthernet0/22        <-> PC17      FastEthernet0
+Switch8   FastEthernet0/1         <-> Server0   FastEthernet0
+Switch4   FastEthernet0/1         <-> Switch2   FastEthernet0/1
+Switch4   FastEthernet0/2         <-> Switch2   FastEthernet0/2
+Switch4   FastEthernet0/3         <-> Switch3   FastEthernet0/3
+Switch4   FastEthernet0/4         <-> Switch3   FastEthernet0/4
+Switch2   FastEthernet0/5         <-> Switch3   FastEthernet0/5
+Switch2   FastEthernet0/6         <-> Switch3   FastEthernet0/6
+Switch2   FastEthernet0/20        <-> PC2       FastEthernet0
+Switch2   FastEthernet0/21        <-> PC1       FastEthernet0
+Switch2   FastEthernet0/22        <-> PC0       FastEthernet0
+Switch3   FastEthernet0/20        <-> PC5       FastEthernet0
+Switch3   FastEthernet0/21        <-> PC4       FastEthernet0
+Switch3   FastEthernet0/22        <-> PC3       FastEthernet0
+Switch5   FastEthernet0/1         <-> Switch6   FastEthernet0/1
+Switch5   FastEthernet0/2         <-> Switch6   FastEthernet0/2
+Switch5   FastEthernet0/3         <-> Switch7   FastEthernet0/3
+Switch5   FastEthernet0/4         <-> Switch7   FastEthernet0/4
+Switch6   FastEthernet0/5         <-> Switch7   FastEthernet0/5
+Switch6   FastEthernet0/6         <-> Switch7   FastEthernet0/6
+Switch6   FastEthernet0/20        <-> PC8       FastEthernet0
+Switch6   FastEthernet0/21        <-> PC7       FastEthernet0
+Switch6   FastEthernet0/22        <-> PC6       FastEthernet0
+Switch7   FastEthernet0/20        <-> PC11      FastEthernet0
+Switch7   FastEthernet0/21        <-> PC10      FastEthernet0
+Switch7   FastEthernet0/22        <-> PC9       FastEthernet0
+WAN addressing — selected .1 for central Router0 and .2 for peer
+Link         Router0 interface / IP       Branch interface / IP        DCE
+1.1.1.0/30   S0/1/0  1.1.1.1             Router4 S0/1/0  1.1.1.2      Router4
+2.2.2.0/30   S0/1/1  2.2.2.1             Router3 S0/1/1  2.2.2.2      Router0
+3.3.3.0/30   S0/2/0  3.3.3.1             Router1 S0/2/0  3.3.3.2      Router0
+4.4.4.0/30   S0/2/1  4.4.4.1             Router2 S0/2/1  4.4.4.2      Router0
+Mask for every serial link: 255.255.255.252
+
+LAN addressing
+Zone       VLAN    Subnet               Gateway           Router
+Left       10      192.168.10.0/24      192.168.10.1      Router4
+Left       20      192.168.20.0/24      192.168.20.1      Router4
+Left       30      192.168.30.0/24      192.168.30.1      Router4
+Right      10      172.16.10.0/24       172.16.10.1       Router3
+Right      20      172.16.20.0/24       172.16.20.1       Router3
+Right      30      172.16.30.0/24       172.16.30.1       Router3
+HSRP       1       192.168.1.0/24       192.168.1.254     Router1 + Router2
+External   1       209.165.200.0/24     209.165.200.1     Router0
+Server0: 209.165.200.100/24, gateway 209.165.200.1 (already saved in PKT)
+All LAN masks: 255.255.255.0
+
+PC port / VLAN mapping (verified cable endpoints, VLAN IDs from drawing)
+Switch2: Fa0/20 PC2 VLAN10 | Fa0/21 PC1 VLAN20 | Fa0/22 PC0 VLAN30
+Switch3: Fa0/20 PC5 VLAN10 | Fa0/21 PC4 VLAN20 | Fa0/22 PC3 VLAN30
+Switch6: Fa0/20 PC8 VLAN10 | Fa0/21 PC7 VLAN20 | Fa0/22 PC6 VLAN30
+Switch7: Fa0/20 PC11 VLAN10 | Fa0/21 PC10 VLAN20 | Fa0/22 PC9 VLAN30
+Switch0: Fa0/20 PC12 | Fa0/21 PC13 | Fa0/22 PC14 — all VLAN1
+Switch1: Fa0/20 PC15 | Fa0/21 PC16 | Fa0/22 PC17 — all VLAN1
+
+Important decisions / نقاط تحتاج انتباه:
+1. OSPF process ID = 10 (مذكور على الرسم)، وليس 1 كما في Big Lab.
+2. LACP active على طرفي كل قناة، في الموقعين. لا تستخدم PAgP هنا.
+3. HSRP يستخدم شبكة واحدة 192.168.1.0/24 وVIP .254 كما في الرسم.
+   توجد ملاحظتان 10.10.10.0/24 و20.20.20.0/24 قرب Router1/2 بلا وصلات
+   أو واجهات محددة. لا يمكن اعتبارهما شبكتي HSRP بديلتين مع VIP .254.
+   لم أفترض أنهما شبكات المستخدمين. راجع Module 14 لتطبيق اختياري كـ loopbacks
+   فقط إذا أكد المدرب أن هذا هو المقصود. لا تضفهما في التنفيذ الأساسي.
+4. Laptop3/4/5 بلا AP أو Wireless Router أو كابلات في الملف. لا نفترض اتصالها.
+5. ACL الرسم لا يحدد فرعاً بعينه؛ اخترت تطبيق السياسة على VLAN10/20/30
+   في الفرعين، ومحصورة بالخادم 209.165.200.100 كما في منهج Big Lab.
+   إن كان المطلوب من المدرب فرعاً واحداً فقط، نفذ Module 11 لذلك الفرع فقط.
+6. HSRP priority وDHCP ranges وSTP root وrouter IDs وخيارات الإدارة قرارات
+   تنفيذية موضحة في موديولاتها، وليست حقولاً مهيأة مسبقاً من المدرب.
+7. لا توجد وصلة ISP في الملف؛ شبكة Server0 هي الوجهة الخارجية المحاكية.
+   نعلنها كشبكة متصلة عبر OSPF بدلاً من default route وهمي إلى السيرفر.
+8. العناوين العامة الموجودة في الرسم للاستخدام التعليمي داخل المحاكي فقط.
+==============================================================================
+MODULE 01 — Basic device configuration
+==============================================================================
+تسمية الأجهزة بحسب اسمها الظاهر وتفعيل حماية الإدارة الأساسية. كلمات المرور تدريبية فقط؛ غيّرها قبل أي استعمال حقيقي.
+--- Router0 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Router0
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Router1 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Router1
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Router2 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Router2
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Router3 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Router3
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Router4 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Router4
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch0 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch0
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch1 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch1
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch2 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch2
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch3 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch3
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch4 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch4
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch5 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch5
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch6 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch6
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch7 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch7
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+--- Switch8 | Basic settings ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+hostname Switch8
+enable secret <ENABLE_SECRET>
+service password-encryption
+username admin secret <ADMIN_SECRET>
+banner motd #Authorized access only - CCNA Final Project#
+no ip domain-lookup
+line console 0
+logging synchronous
+login local
+exit
+end
+[END CLI]
+Verification: show running-config (كل جهاز). عند فتح جلسة Console جديدة:
+username admin / password <ADMIN_SECRET> ؛ أمر enable: <ENABLE_SECRET>.
+احتفظ بهذه القيم للمختبر فقط. لا تعرض كلمات المرور في لقطات التوثيق.
+==============================================================================
+MODULE 02 — VLANs, access ports & trunks
+==============================================================================
+إنشاء VLANs على السويتشات الستة فقط. Trunk إلى الراوترات على Gi0/1. أما منافذ LACP فتُضبط في الموديول التالي.
+--- Switch2 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+vlan 10
+name IT
+exit
+vlan 20
+name HR
+exit
+vlan 30
+name Sales
+exit
+interface FastEthernet0/20
+switchport mode access
+switchport access vlan 10
+no shutdown
+exit
+interface FastEthernet0/21
+switchport mode access
+switchport access vlan 20
+no shutdown
+exit
+interface FastEthernet0/22
+switchport mode access
+switchport access vlan 30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch3 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+vlan 10
+name IT
+exit
+vlan 20
+name HR
+exit
+vlan 30
+name Sales
+exit
+interface FastEthernet0/20
+switchport mode access
+switchport access vlan 10
+no shutdown
+exit
+interface FastEthernet0/21
+switchport mode access
+switchport access vlan 20
+no shutdown
+exit
+interface FastEthernet0/22
+switchport mode access
+switchport access vlan 30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch4 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+vlan 10
+name IT
+exit
+vlan 20
+name HR
+exit
+vlan 30
+name Sales
+exit
+interface GigabitEthernet0/1
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch5 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+vlan 10
+name IT
+exit
+vlan 20
+name HR
+exit
+vlan 30
+name Sales
+exit
+interface GigabitEthernet0/1
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch6 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+vlan 10
+name IT
+exit
+vlan 20
+name HR
+exit
+vlan 30
+name Sales
+exit
+interface FastEthernet0/20
+switchport mode access
+switchport access vlan 10
+no shutdown
+exit
+interface FastEthernet0/21
+switchport mode access
+switchport access vlan 20
+no shutdown
+exit
+interface FastEthernet0/22
+switchport mode access
+switchport access vlan 30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch7 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+vlan 10
+name IT
+exit
+vlan 20
+name HR
+exit
+vlan 30
+name Sales
+exit
+interface FastEthernet0/20
+switchport mode access
+switchport access vlan 10
+no shutdown
+exit
+interface FastEthernet0/21
+switchport mode access
+switchport access vlan 20
+no shutdown
+exit
+interface FastEthernet0/22
+switchport mode access
+switchport access vlan 30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch0 | Shared HSRP LAN; not trunk ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface range FastEthernet0/20 - 22
+switchport mode access
+switchport access vlan 1
+no shutdown
+exit
+interface range GigabitEthernet0/1 - 2
+switchport mode access
+switchport access vlan 1
+no shutdown
+exit
+end
+[END CLI]
+--- Switch1 | Shared HSRP LAN; not trunk ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface range FastEthernet0/20 - 22
+switchport mode access
+switchport access vlan 1
+no shutdown
+exit
+interface range GigabitEthernet0/1 - 2
+switchport mode access
+switchport access vlan 1
+no shutdown
+exit
+end
+[END CLI]
+--- Switch8 | External server access LAN ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/1
+switchport mode access
+switchport access vlan 1
+no shutdown
+exit
+interface FastEthernet0/1
+switchport mode access
+switchport access vlan 1
+no shutdown
+exit
+end
+[END CLI]
+--- Switch2,3,4,5,6,7 — each | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show vlan brief
+show interfaces trunk
+show interfaces status
+[END CLI]
+Expected: VLAN10/20/30 موجودة؛ Fa0/20,21,22 في VLAN10,20,30 على سويتشات الوصول.
+Trunk للراوتر قد لا يظهر Up قبل تشغيل واجهة الراوتر في Module 06.
+==============================================================================
+MODULE 03 — EtherChannel — LACP
+==============================================================================
+القنوات الفعلية: Po1 Fa0/1–2؛ Po2 Fa0/3–4؛ Po3 Fa0/5–6. كلا الجانبين LACP. لا تُنشئ قناة على منفذ غير موصول.
+Po1: Switch4 ↔ Switch2 | Switch5 ↔ Switch6
+Po2: Switch4 ↔ Switch3 | Switch5 ↔ Switch7
+Po3: Switch2 ↔ Switch3 | Switch6 ↔ Switch7
+--- Switch4 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface range FastEthernet0/1 - 2
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 1 mode active
+no shutdown
+exit
+interface Port-channel1
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+interface range FastEthernet0/3 - 4
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 2 mode active
+no shutdown
+exit
+interface Port-channel2
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch2 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface range FastEthernet0/1 - 2
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 1 mode active
+no shutdown
+exit
+interface Port-channel1
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+interface range FastEthernet0/5 - 6
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 3 mode active
+no shutdown
+exit
+interface Port-channel3
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch3 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface range FastEthernet0/3 - 4
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 2 mode active
+no shutdown
+exit
+interface Port-channel2
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+interface range FastEthernet0/5 - 6
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 3 mode active
+no shutdown
+exit
+interface Port-channel3
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch5 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface range FastEthernet0/1 - 2
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 1 mode active
+no shutdown
+exit
+interface Port-channel1
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+interface range FastEthernet0/3 - 4
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 2 mode active
+no shutdown
+exit
+interface Port-channel2
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch6 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface range FastEthernet0/1 - 2
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 1 mode active
+no shutdown
+exit
+interface Port-channel1
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+interface range FastEthernet0/5 - 6
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 3 mode active
+no shutdown
+exit
+interface Port-channel3
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+end
+[END CLI]
+--- Switch7 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface range FastEthernet0/3 - 4
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 2 mode active
+no shutdown
+exit
+interface Port-channel2
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+interface range FastEthernet0/5 - 6
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+channel-group 3 mode active
+no shutdown
+exit
+interface Port-channel3
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+end
+[END CLI]
+--- All six VLAN switches — each | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show etherchannel summary
+show interfaces trunk
+show spanning-tree vlan 10
+[END CLI]
+Expected: Po(SU) and member ports (P), protocol LACP; STP قد يحجب قناة كاملة على مثلث، وهذا طبيعي.
+إن ظهرت s/I/D على عضو، افحص الطرفين والـ mode وallowed VLANs قبل الاستمرار.
+==============================================================================
+MODULE 04 — Rapid-PVST & Port Security
+==============================================================================
+Root primary في كل موقع هو السويتش الموصول بالراوتر. Backup root = سويتش وصول محدد. PortFast وBPDU Guard فقط على منافذ أجهزة النهاية.
+--- Switch0 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+interface range FastEthernet0/20 - 22
+switchport port-security
+switchport port-security maximum 1
+switchport port-security mac-address sticky
+switchport port-security violation restrict
+spanning-tree portfast
+spanning-tree bpduguard enable
+exit
+end
+[END CLI]
+--- Switch1 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+interface range FastEthernet0/20 - 22
+switchport port-security
+switchport port-security maximum 1
+switchport port-security mac-address sticky
+switchport port-security violation restrict
+spanning-tree portfast
+spanning-tree bpduguard enable
+exit
+end
+[END CLI]
+--- Switch2 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+spanning-tree vlan 1 priority 8192
+spanning-tree vlan 10 priority 8192
+spanning-tree vlan 20 priority 8192
+spanning-tree vlan 30 priority 8192
+interface range FastEthernet0/20 - 22
+switchport port-security
+switchport port-security maximum 1
+switchport port-security mac-address sticky
+switchport port-security violation restrict
+spanning-tree portfast
+spanning-tree bpduguard enable
+exit
+end
+[END CLI]
+--- Switch3 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+interface range FastEthernet0/20 - 22
+switchport port-security
+switchport port-security maximum 1
+switchport port-security mac-address sticky
+switchport port-security violation restrict
+spanning-tree portfast
+spanning-tree bpduguard enable
+exit
+end
+[END CLI]
+--- Switch4 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+spanning-tree vlan 1 priority 4096
+spanning-tree vlan 10 priority 4096
+spanning-tree vlan 20 priority 4096
+spanning-tree vlan 30 priority 4096
+end
+[END CLI]
+--- Switch5 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+spanning-tree vlan 1 priority 4096
+spanning-tree vlan 10 priority 4096
+spanning-tree vlan 20 priority 4096
+spanning-tree vlan 30 priority 4096
+end
+[END CLI]
+--- Switch6 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+spanning-tree vlan 1 priority 8192
+spanning-tree vlan 10 priority 8192
+spanning-tree vlan 20 priority 8192
+spanning-tree vlan 30 priority 8192
+interface range FastEthernet0/20 - 22
+switchport port-security
+switchport port-security maximum 1
+switchport port-security mac-address sticky
+switchport port-security violation restrict
+spanning-tree portfast
+spanning-tree bpduguard enable
+exit
+end
+[END CLI]
+--- Switch7 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+interface range FastEthernet0/20 - 22
+switchport port-security
+switchport port-security maximum 1
+switchport port-security mac-address sticky
+switchport port-security violation restrict
+spanning-tree portfast
+spanning-tree bpduguard enable
+exit
+end
+[END CLI]
+--- Switch8 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+spanning-tree mode rapid-pvst
+interface FastEthernet0/1
+switchport port-security
+switchport port-security maximum 1
+switchport port-security mac-address sticky
+switchport port-security violation restrict
+spanning-tree portfast
+spanning-tree bpduguard enable
+exit
+end
+[END CLI]
+--- Switch4 and Switch5 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show spanning-tree vlan 10
+show spanning-tree vlan 20
+show spanning-tree vlan 30
+[END CLI]
+--- Switch2,3,6,7,0,1 — each | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show port-security
+show port-security interface FastEthernet0/20
+[END CLI]
+--- Switch8 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show port-security interface FastEthernet0/1
+[END CLI]
+Expected: Switch4/Switch5 root محلي لكل VLAN مستخدمة؛ Po3 غالباً alternate في كل مثلث.
+Sticky MAC لا يظهر حتى ترسل الأجهزة حركة. لا تُفعّل Port Security على قنوات LACP أو uplinks.
+==============================================================================
+MODULE 05 — WAN addressing & Serial DCE
+==============================================================================
+أربع وصلات Serial فعلية. clock rate فقط على الطرف المستخرج كـ DCE. لا تستخدم منافذ Big Lab القديمة.
+--- Router0 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Serial0/1/0
+ip address 1.1.1.1 255.255.255.252
+no shutdown
+exit
+interface Serial0/1/1
+ip address 2.2.2.1 255.255.255.252
+clock rate 2000000
+no shutdown
+exit
+interface Serial0/2/0
+ip address 3.3.3.1 255.255.255.252
+clock rate 2000000
+no shutdown
+exit
+interface Serial0/2/1
+ip address 4.4.4.1 255.255.255.252
+clock rate 2000000
+no shutdown
+exit
+end
+[END CLI]
+--- Router4 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Serial0/1/0
+ip address 1.1.1.2 255.255.255.252
+clock rate 2000000
+no shutdown
+exit
+end
+[END CLI]
+--- Router3 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Serial0/1/1
+ip address 2.2.2.2 255.255.255.252
+no shutdown
+exit
+end
+[END CLI]
+--- Router1 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Serial0/2/0
+ip address 3.3.3.2 255.255.255.252
+no shutdown
+exit
+end
+[END CLI]
+--- Router2 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Serial0/2/1
+ip address 4.4.4.2 255.255.255.252
+no shutdown
+exit
+end
+[END CLI]
+--- Router0 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip interface brief
+show controllers serial 0/1/1
+show controllers serial 0/2/0
+show controllers serial 0/2/1
+ping 1.1.1.2
+ping 2.2.2.2
+ping 3.3.3.2
+ping 4.4.4.2
+[END CLI]
+--- Router4 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show controllers serial 0/1/0
+show ip interface brief
+ping 1.1.1.1
+[END CLI]
+Expected: Serial used = up/up; 4 direct pings succeed. إذا up/down افحص DCE clock وencapsulation والطرف المقابل.
+==============================================================================
+MODULE 06 — Router-on-a-Stick & HSRP LAN interfaces
+==============================================================================
+واجهة Gi0/0/0 في Router3 وRouter4 هي وصلة Trunk. في Router1 وRouter2 واجهة LAN عادية، ليست Subinterface.
+--- Router4 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+no ip address
+no shutdown
+exit
+interface GigabitEthernet0/0/0.10
+encapsulation dot1Q 10
+ip address 192.168.10.1 255.255.255.0
+no shutdown
+exit
+interface GigabitEthernet0/0/0.20
+encapsulation dot1Q 20
+ip address 192.168.20.1 255.255.255.0
+no shutdown
+exit
+interface GigabitEthernet0/0/0.30
+encapsulation dot1Q 30
+ip address 192.168.30.1 255.255.255.0
+no shutdown
+exit
+end
+[END CLI]
+--- Router3 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+no ip address
+no shutdown
+exit
+interface GigabitEthernet0/0/0.10
+encapsulation dot1Q 10
+ip address 172.16.10.1 255.255.255.0
+no shutdown
+exit
+interface GigabitEthernet0/0/0.20
+encapsulation dot1Q 20
+ip address 172.16.20.1 255.255.255.0
+no shutdown
+exit
+interface GigabitEthernet0/0/0.30
+encapsulation dot1Q 30
+ip address 172.16.30.1 255.255.255.0
+no shutdown
+exit
+end
+[END CLI]
+--- Router1 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+ip address 192.168.1.1 255.255.255.0
+no shutdown
+exit
+end
+[END CLI]
+--- Router2 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+ip address 192.168.1.3 255.255.255.0
+no shutdown
+exit
+end
+[END CLI]
+--- Router0 | Server-facing interface ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+ip address 209.165.200.1 255.255.255.0
+no shutdown
+exit
+end
+[END CLI]
+--- Router3 and Router4 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip interface brief
+show ip route connected
+[END CLI]
+--- Switch4 and Switch5 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show interfaces trunk
+[END CLI]
+--- Router1 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+ping 192.168.1.3
+[END CLI]
+--- Router0 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+ping 209.165.200.100
+[END CLI]
+Expected: Subinterfaces up/up؛ Gi0/1 على Switch4/5 trunking؛ نجاح ping بين طرفي HSRP وإلى Server0.
+==============================================================================
+MODULE 07 — HSRP — Gateway Redundancy
+==============================================================================
+Virtual gateway = 192.168.1.254. Router1 Active باختيارنا؛ Router2 Standby. كلاهما في VLAN1 نفسها.
+--- Router1 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+standby version 2
+standby 1 ip 192.168.1.254
+standby 1 priority 110
+standby 1 preempt
+exit
+end
+[END CLI]
+--- Router2 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+standby version 2
+standby 1 ip 192.168.1.254
+standby 1 priority 100
+standby 1 preempt
+exit
+end
+[END CLI]
+--- Router1 and Router2 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show standby brief
+show standby
+[END CLI]
+Expected: Router1 Active / Router2 Standby. HSRP group 1, VIP .254.
+اختبار فشل LAN interface في Module 13. سنترك OSPF نشطاً على LAN المشتركة
+لتوفير مسار بديل بين Router1 وRouter2 عند سقوط وصلة WAN، دون اعتماد على
+دعم HSRP interface tracking في إصدار المحاكي. HSRP لا يوزع DHCP بنفسه.
+==============================================================================
+MODULE 08 — DHCP & Client Addressing
+==============================================================================
+DHCP على Router4/3 للشبكات الست، وRouter1/2 للشبكة المشتركة بنطاقين غير متداخلين. اختر DHCP على أجهزة PC بعد تنفيذ الكتل.
+--- Router4 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+service dhcp
+ip dhcp excluded-address 192.168.10.1 192.168.10.5
+ip dhcp excluded-address 192.168.20.1 192.168.20.5
+ip dhcp excluded-address 192.168.30.1 192.168.30.5
+ip dhcp pool LEFT-VLAN10
+network 192.168.10.0 255.255.255.0
+default-router 192.168.10.1
+exit
+ip dhcp pool LEFT-VLAN20
+network 192.168.20.0 255.255.255.0
+default-router 192.168.20.1
+exit
+ip dhcp pool LEFT-VLAN30
+network 192.168.30.0 255.255.255.0
+default-router 192.168.30.1
+exit
+end
+[END CLI]
+--- Router3 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+service dhcp
+ip dhcp excluded-address 172.16.10.1 172.16.10.5
+ip dhcp excluded-address 172.16.20.1 172.16.20.5
+ip dhcp excluded-address 172.16.30.1 172.16.30.5
+ip dhcp pool RIGHT-VLAN10
+network 172.16.10.0 255.255.255.0
+default-router 172.16.10.1
+exit
+ip dhcp pool RIGHT-VLAN20
+network 172.16.20.0 255.255.255.0
+default-router 172.16.20.1
+exit
+ip dhcp pool RIGHT-VLAN30
+network 172.16.30.0 255.255.255.0
+default-router 172.16.30.1
+exit
+end
+[END CLI]
+--- Router1 | DHCP split scope ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+service dhcp
+ip dhcp excluded-address 192.168.1.1 192.168.1.19
+ip dhcp excluded-address 192.168.1.120 192.168.1.254
+ip dhcp pool HSRP-SCOPE-1
+network 192.168.1.0 255.255.255.0
+default-router 192.168.1.254
+exit
+end
+[END CLI]
+--- Router2 | DHCP split scope ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+service dhcp
+ip dhcp excluded-address 192.168.1.1 192.168.1.119
+ip dhcp excluded-address 192.168.1.220 192.168.1.254
+ip dhcp pool HSRP-SCOPE-2
+network 192.168.1.0 255.255.255.0
+default-router 192.168.1.254
+exit
+end
+[END CLI]
+Router1 range: 192.168.1.20–119 | Router2 range: 192.168.1.120–219.
+.1/.3/.254 وجميع عناوين الإدارة المحجوزة لا تُوزّع. لا تحتاج ip helper-address.
+لم أضف DNS 8.8.8.8 لأن الرسم لا يحتوي على Internet/DNS قابل للوصول؛ الاختبارات
+بالـ IP. يمكن إضافة DNS محلي إذا تم تشغيله على Server0 (اختياري وليس مطلوباً).
+
+PC0–PC17: Desktop > IP Configuration > DHCP. نفّذ لكل جهاز على حدة.
+انتظر حتى تظهر IP / Mask / Gateway. لا تضبط أجهزة PC يدوياً في التنفيذ الأساسي.
+PC12–17 قد تحصل على أي عنوان من أي نطاق من النطاقين بسبب DHCP broadcast؛ طبيعي.
+لا تضبط Laptop3/4/5 دون AP أو توجيه إضافي.
+--- Router1,2,3,4 — each | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip dhcp pool
+show ip dhcp binding
+show ip dhcp conflict
+[END CLI]
+--- PC0–PC17 | Desktop > Command Prompt | تحقق من العنوان والـ Gateway ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+ipconfig /all
+[END CLI]
+Expected: Left/Right حسب VLAN؛ PC12–17 من 192.168.1.0/24 وGateway .254.
+اختبر ping إلى الـ gateway المناسب لكل PC. التقط DHCP bindings وIP Configuration.
+==============================================================================
+MODULE 09 — OSPF Process 10 — Area 0
+==============================================================================
+Router0 مركز OSPF. جميع الشبكات المحلية معلنة. Passive-interface default يمنع Hello على LAN المستخدمين؛ نستثني الوصلات بين الراوترات فقط.
+--- Router0 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+router ospf 10
+router-id 10.255.0.1
+passive-interface default
+no passive-interface Serial0/1/0
+no passive-interface Serial0/1/1
+no passive-interface Serial0/2/0
+no passive-interface Serial0/2/1
+network 1.1.1.0 0.0.0.3 area 0
+network 2.2.2.0 0.0.0.3 area 0
+network 3.3.3.0 0.0.0.3 area 0
+network 4.4.4.0 0.0.0.3 area 0
+network 209.165.200.0 0.0.0.255 area 0
+exit
+end
+[END CLI]
+--- Router4 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+router ospf 10
+router-id 10.255.0.5
+passive-interface default
+no passive-interface Serial0/1/0
+network 1.1.1.0 0.0.0.3 area 0
+network 192.168.10.0 0.0.0.255 area 0
+network 192.168.20.0 0.0.0.255 area 0
+network 192.168.30.0 0.0.0.255 area 0
+exit
+end
+[END CLI]
+--- Router3 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+router ospf 10
+router-id 10.255.0.4
+passive-interface default
+no passive-interface Serial0/1/1
+network 2.2.2.0 0.0.0.3 area 0
+network 172.16.10.0 0.0.0.255 area 0
+network 172.16.20.0 0.0.0.255 area 0
+network 172.16.30.0 0.0.0.255 area 0
+exit
+end
+[END CLI]
+--- Router1 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+router ospf 10
+router-id 10.255.0.2
+passive-interface default
+no passive-interface Serial0/2/0
+no passive-interface GigabitEthernet0/0/0
+network 3.3.3.0 0.0.0.3 area 0
+network 192.168.1.0 0.0.0.255 area 0
+exit
+end
+[END CLI]
+--- Router2 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+router ospf 10
+router-id 10.255.0.3
+passive-interface default
+no passive-interface Serial0/2/1
+no passive-interface GigabitEthernet0/0/0
+network 4.4.4.0 0.0.0.3 area 0
+network 192.168.1.0 0.0.0.255 area 0
+exit
+end
+[END CLI]
+--- Router0 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip ospf neighbor
+show ip route ospf
+show ip protocols
+show ip route
+[END CLI]
+--- Router1 and Router2 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip ospf neighbor
+show ip route ospf
+[END CLI]
+--- Router3 and Router4 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip ospf neighbor
+show ip route ospf
+ping 209.165.200.100
+[END CLI]
+Expected: Router0 أربعة جيران FULL؛ Router3 وRouter4 جار واحد لكل منهما؛
+Router1 وRouter2 جار Serial مع المركز + جار عبر LAN المشتركة.
+تظهر شبكات المواقع البعيدة O، وشبكة السيرفر O على الفروع وC على Router0.
+لا يوجد default route حقيقي مطلوب للوصول إلى Server0؛ لا تستخدم default-information
+originate أو route إلى ISP غير موجود. لو أضاف المدرب ISP فعلياً، ضع static default
+نحو next-hop الحقيقي على Router0 ثم default-information originate داخل OSPF.
+قبل PAT وACL: نفّذ ping بين فروع مختلفة وباتجاه السيرفر. لا تنتقل حتى ينجح.
+==============================================================================
+MODULE 10 — Server segment & PAT (NAT Overload)
+==============================================================================
+Server0 لديه IP ثابت فعلاً في الملف، وHTTP/HTTPS/FTP مفعلة. Router0 هو بوابة NAT الوحيدة.
+Server0 > Desktop > IP Configuration (تحقق، لا تغير القيم الصحيحة):
+IP: 209.165.200.100 / Mask: 255.255.255.0 / Gateway: 209.165.200.1
+Services > HTTP: On, HTTPS: On; FTP: On.
+FTP account المحفوظ في الملف: <FTP_USER> / <FTP_PASSWORD> (للاختبار فقط داخل هذا المختبر).
+DNS وDHCP على Server0 غير مفعّلين، اتركهما كما هما.
+--- Router0 ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+access-list 1 permit 192.168.10.0 0.0.0.255
+access-list 1 permit 192.168.20.0 0.0.0.255
+access-list 1 permit 192.168.30.0 0.0.0.255
+access-list 1 permit 172.16.10.0 0.0.0.255
+access-list 1 permit 172.16.20.0 0.0.0.255
+access-list 1 permit 172.16.30.0 0.0.0.255
+access-list 1 permit 192.168.1.0 0.0.0.255
+interface Serial0/1/0
+ip nat inside
+exit
+interface Serial0/1/1
+ip nat inside
+exit
+interface Serial0/2/0
+ip nat inside
+exit
+interface Serial0/2/1
+ip nat inside
+exit
+interface GigabitEthernet0/0/0
+ip nat outside
+exit
+ip nat inside source list 1 interface GigabitEthernet0/0/0 overload
+end
+[END CLI]
+--- PC2 or PC8 | Command Prompt ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+ping 209.165.200.100
+[END CLI]
+--- Router0 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip nat translations
+show ip nat statistics
+show access-lists
+[END CLI]
+Expected: Inside global 209.165.200.1; inside local هو IP جهاز المستخدم.
+نفّذ HTTP/FTP أو ping من PC أولاً؛ ترجمات ICMP قد تختفي بعد انتهاء timeout.
+==============================================================================
+MODULE 11 — Extended ACLs — Final Project Policy
+==============================================================================
+نفّذ بعد نجاح الاتصال دون ACL. السياسة الجديدة تختلف عن Big Lab: VLAN10 يمنع HTTP/HTTPS؛ VLAN20 يمنع FTP/ICMP؛ VLAN30 يمنع FTP/HTTP/HTTPS. التقييد نحو Server0 فقط.
+--- Router4 | Apply inbound on VLAN subinterfaces before PAT ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+access-list 100 deny tcp 192.168.10.0 0.0.0.255 host 209.165.200.100 eq 80
+access-list 100 deny tcp 192.168.10.0 0.0.0.255 host 209.165.200.100 eq 443
+access-list 100 deny tcp 192.168.20.0 0.0.0.255 host 209.165.200.100 eq 20
+access-list 100 deny tcp 192.168.20.0 0.0.0.255 host 209.165.200.100 eq 21
+access-list 100 deny icmp 192.168.20.0 0.0.0.255 host 209.165.200.100
+access-list 100 deny tcp 192.168.30.0 0.0.0.255 host 209.165.200.100 eq 20
+access-list 100 deny tcp 192.168.30.0 0.0.0.255 host 209.165.200.100 eq 21
+access-list 100 deny tcp 192.168.30.0 0.0.0.255 host 209.165.200.100 eq 80
+access-list 100 deny tcp 192.168.30.0 0.0.0.255 host 209.165.200.100 eq 443
+access-list 100 permit ip any any
+interface GigabitEthernet0/0/0.10
+ip access-group 100 in
+exit
+interface GigabitEthernet0/0/0.20
+ip access-group 100 in
+exit
+interface GigabitEthernet0/0/0.30
+ip access-group 100 in
+exit
+end
+[END CLI]
+--- Router3 | Apply inbound on VLAN subinterfaces before PAT ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+access-list 101 deny tcp 172.16.10.0 0.0.0.255 host 209.165.200.100 eq 80
+access-list 101 deny tcp 172.16.10.0 0.0.0.255 host 209.165.200.100 eq 443
+access-list 101 deny tcp 172.16.20.0 0.0.0.255 host 209.165.200.100 eq 20
+access-list 101 deny tcp 172.16.20.0 0.0.0.255 host 209.165.200.100 eq 21
+access-list 101 deny icmp 172.16.20.0 0.0.0.255 host 209.165.200.100
+access-list 101 deny tcp 172.16.30.0 0.0.0.255 host 209.165.200.100 eq 20
+access-list 101 deny tcp 172.16.30.0 0.0.0.255 host 209.165.200.100 eq 21
+access-list 101 deny tcp 172.16.30.0 0.0.0.255 host 209.165.200.100 eq 80
+access-list 101 deny tcp 172.16.30.0 0.0.0.255 host 209.165.200.100 eq 443
+access-list 101 permit ip any any
+interface GigabitEthernet0/0/0.10
+ip access-group 101 in
+exit
+interface GigabitEthernet0/0/0.20
+ip access-group 101 in
+exit
+interface GigabitEthernet0/0/0.30
+ip access-group 101 in
+exit
+end
+[END CLI]
+--- Router4 and Router3 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show access-lists
+show ip interface GigabitEthernet0/0/0.10
+show ip interface GigabitEthernet0/0/0.20
+show ip interface GigabitEthernet0/0/0.30
+[END CLI]
+Expected ACL matrix (toward Server0 only)
+Source VLAN    HTTP 80    HTTPS 443    FTP 21    ICMP ping
+10             DENY       DENY         PERMIT    PERMIT
+20             PERMIT     PERMIT       DENY      DENY
+30             DENY       DENY         DENY      PERMIT
+HSRP VLAN1     PERMIT     PERMIT       PERMIT    PERMIT
+
+الـ FTP control port هو 21، وأضفت 20 ضمن المنافذ المحظورة للخدمة. لا تمنع FTP
+على VLAN10. permit ip any any تحفظ بقية الحركة ومنها DHCP. لا تضع ACL على Router0
+بعد NAT لأن عناوين المصدر تكون مترجمة. لا تخلط ACL 1 الخاصة بـ NAT مع ACL 100/101.
+عند اضطرار التعديل: افصل access-group من الواجهات المعنية، عدّل/أعد بناء ACL،
+ثم أعد تطبيقها. لا تحذفها وتترك الشبكة دون سياسة في بيئة إنتاجية.
+==============================================================================
+MODULE 12 — SSH Management & Optional Switch SVI
+==============================================================================
+Basic configuration من Module 01. SSH على كل Router كما في Big Lab؛ اختياري للسويتشات لأن المشروع لا يطلب Management VLAN مستقلة.
+على كل Router0–Router4 بشكل منفصل، نفذ الجزء A ثم انتظر سؤال RSA modulus.
+إذا سأل IOS عن حجم المفتاح، اكتب 2048 واضغط Enter. إذا كان 2048 غير مدعوم في
+المحاكي، استخدم أعلى حجم مدعوم (يفضّل 2048). لا تلصق الجزء B قبل انتهاء توليد المفتاح.
+--- Router0, Router1, Router2, Router3, Router4 — EACH | Part A ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+ip domain-name cisco.com
+crypto key generate rsa
+[END CLI]
+--- Same router | Part B — still in (config)# ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+ip ssh version 2
+ip ssh authentication-retries 3
+ip ssh time-out 20
+line vty 0 4
+login local
+transport input ssh
+exit
+end
+[END CLI]
+--- All routers | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip ssh
+show running-config
+[END CLI]
+--- PC2 | Desktop > Command Prompt | Example SSH to Router4; password <ADMIN_SECRET> ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+ssh -l admin 192.168.10.1
+[END CLI]
+OPTIONAL — Switch management (غير مطلوب لتبديل الإطارات أو نجاح المشروع):
+SVI ضمن VLAN موجودة + default-gateway. عناوين .2/.3/.4 محجوزة في DHCP للفروع؛
+على HSRP نستخدم .4/.5؛ وفي شبكة السيرفر .2. لا تنفذ هذا القسم إن لم تحتجه.
+إذا نفذته، استخدم SSH المحلي فقط كما في القسم السابق وأضف line vty 5 15 للسويتش.
+--- Switch0 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan1
+ip address 192.168.1.4 255.255.255.0
+no shutdown
+exit
+ip default-gateway 192.168.1.254
+end
+[END CLI]
+--- Switch1 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan1
+ip address 192.168.1.5 255.255.255.0
+no shutdown
+exit
+ip default-gateway 192.168.1.254
+end
+[END CLI]
+--- Switch2 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan10
+ip address 192.168.10.2 255.255.255.0
+no shutdown
+exit
+ip default-gateway 192.168.10.1
+end
+[END CLI]
+--- Switch3 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan10
+ip address 192.168.10.3 255.255.255.0
+no shutdown
+exit
+ip default-gateway 192.168.10.1
+end
+[END CLI]
+--- Switch4 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan10
+ip address 192.168.10.4 255.255.255.0
+no shutdown
+exit
+ip default-gateway 192.168.10.1
+end
+[END CLI]
+--- Switch5 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan10
+ip address 172.16.10.4 255.255.255.0
+no shutdown
+exit
+ip default-gateway 172.16.10.1
+end
+[END CLI]
+--- Switch6 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan10
+ip address 172.16.10.2 255.255.255.0
+no shutdown
+exit
+ip default-gateway 172.16.10.1
+end
+[END CLI]
+--- Switch7 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan10
+ip address 172.16.10.3 255.255.255.0
+no shutdown
+exit
+ip default-gateway 172.16.10.1
+end
+[END CLI]
+--- Switch8 | OPTIONAL SVI ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Vlan1
+ip address 209.165.200.2 255.255.255.0
+no shutdown
+exit
+ip default-gateway 209.165.200.1
+end
+[END CLI]
+--- Optional — each managed Switch | Part A ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+ip domain-name cisco.com
+crypto key generate rsa
+[END CLI]
+--- Optional — same Switch | Part B after RSA ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+ip ssh version 2
+line vty 0 15
+login local
+transport input ssh
+exit
+end
+[END CLI]
+--- Optional managed Switch | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip interface brief
+show ip ssh
+[END CLI]
+==============================================================================
+MODULE 13 — End-to-End Verification, Failover & Save
+==============================================================================
+اختبارات الإثبات: لا تعتمد على اللون الأخضر وحده. اختبر كل خدمة واحتفظ بالدليل.
+A. Functional test plan — سجّل PASS/FAIL فعلياً بعد التنفيذ.
+1. Same VLAN: PC2 ↔ PC5، PC8 ↔ PC11؛ ping إلى IP الذي استخرجه ipconfig.
+2. Inter-VLAN: PC2 ↔ PC1 وPC8 ↔ PC7؛ ping إلى IP الفعلي للوجهة.
+3. Inter-site: PC2 ↔ PC8، PC1 ↔ PC7؛ ping إلى IP الفعلي.
+4. HSRP LAN: PC12 ↔ PC15 ثم ping 192.168.1.254.
+5. Server: اختر PC2/PC8 (VLAN10)، PC1/PC7 (VLAN20)، PC0/PC6 (VLAN30).
+   Desktop > Web Browser: http://209.165.200.100 ثم https://209.165.200.100
+   Desktop > Command Prompt: ping 209.165.200.100 ثم ftp 209.165.200.100
+   عند السماح بـ FTP: username <FTP_USER>، password <FTP_PASSWORD>، ثم dir ثم quit.
+   قارن النتائج بجدول ACL في Module 11. إذا timeout أو رفض FTP بسبب بيانات
+   الدخول، افحص ACL counters وخدمة السيرفر أولاً؛ ليس كل فشل دليل ACL.
+6. بعد الاختبارات: show ip nat translations على Router0، وshow access-lists
+   على Router3/4 لإثبات السماح والمنع. HTTP/FTP يفضل أثناء وجود الجلسة.
+
+B. Redundancy test — أغلق وصلة واحدة فقط في كل مرة وأعدها قبل الاختبار التالي.
+--- Switch4 | TEST ONLY: remove one LACP member ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface FastEthernet0/1
+shutdown
+exit
+end
+[END CLI]
+--- Switch4 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show etherchannel summary
+[END CLI]
+Expected: Po1 remains SU with Fa0/2 P. جرّب ping من PC2 إلى gateway أثناء الاختبار.
+--- Switch4 | RESTORE immediately ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface FastEthernet0/1
+no shutdown
+exit
+end
+[END CLI]
+اختبار STP: افصل كامل Po1 مؤقتاً (على Switch4) لمشاهدة إعادة تفعيل المسار البديل عبر Switch3، ثم أعده.
+--- Switch4 | TEST ONLY: full logical link failure ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Port-channel1
+shutdown
+exit
+end
+[END CLI]
+--- Switch2 and Switch3 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show spanning-tree vlan 10
+[END CLI]
+قد يفقد ping حزمًا أثناء convergence؛ بعد التلاقي يجب أن يعود PC2 إلى gateway.
+--- Switch4 | RESTORE immediately ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Port-channel1
+no shutdown
+exit
+end
+[END CLI]
+إذا لم تعد القناة، افحص أعضاءها وأعد no shutdown على Fa0/1-2 عند الحاجة.
+--- Router1 | TEST ONLY: HSRP active LAN failure ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+shutdown
+exit
+end
+[END CLI]
+--- Router2 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show standby brief
+show ip route
+[END CLI]
+Expected: Router2 Active؛ PC12/15 يواصلان الوصول عبر VIP بعد التلاقي؛ gateway لا يتغير.
+--- Router1 | RESTORE immediately ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface GigabitEthernet0/0/0
+no shutdown
+exit
+end
+[END CLI]
+--- Router1 and Router2 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show standby brief
+show ip ospf neighbor
+[END CLI]
+Expected: Router1 يعود Active بعد preempt. اختبر WAN failover عبر مسار LAN المشتركة أيضاً:
+--- Router1 | TEST ONLY: WAN failure ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Serial0/2/0
+shutdown
+exit
+end
+[END CLI]
+--- Router1 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip ospf neighbor
+show ip route 209.165.200.0
+[END CLI]
+Expected: Router1 يبقى HSRP Active إذا LAN سليمة، ويتعلم مسار السيرفر عبر Router2 على LAN.
+اختبر ping من PC12 إلى السيرفر؛ انتظر OSPF convergence.
+--- Router1 | RESTORE immediately ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Serial0/2/0
+no shutdown
+exit
+end
+[END CLI]
+--- Router0 | Verification — من وضع # ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+show ip ospf neighbor
+show ip route
+show ip nat statistics
+[END CLI]
+C. Troubleshooting order
+1. Link down → correct port, cable, no shutdown; serial DCE clock.
+2. Local VLAN failure → show vlan brief / show interfaces trunk / LACP summary.
+3. DHCP failure → pool/exclusions, client DHCP, local VLAN/Trunk, DHCP bindings.
+4. Remote network failure → local gateway, show ip ospf neighbor, show ip route.
+5. Server failure → check Server0 IP & gateway, OSPF, PAT inside/outside.
+6. Only some services fail → verify ACL rule, direction, destination and counters.
+7. Port security violations → show port-security interface; remove unauthorized
+   device or stale sticky entry only after verifying correct MAC. Do not disable
+   security globally. Restore interface after fixing any BPDU Guard trigger.
+8. HSRP mismatch → shared VLAN1, same group/version/virtual IP, no overlapping DHCP.
+
+D. Save after restoration and passing tests. Check all links restored; save each
+router and switch individually, press Enter when destination filename requested.
+--- Router0–Router4 and Switch0–Switch8 — EACH ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+copy running-config startup-config
+[END CLI]
+ثم File > Save في Packet Tracer لحفظ المشروع نفسه، لأن حفظ IOS لا يكفي لحفظ ملف PKT على القرص.
+==============================================================================
+MODULE 14 — Documentation Evidence & Unresolved Notes
+==============================================================================
+احتفظ بهذه اللقطات لملف التوثيق النهائي. التصميم في PDF لاحقاً حسب الهوية المحددة؛ هنا TXT للنسخ المباشر.
+Evidence ID / Capture checklist
+E01 Final topology with all devices and interface labels after convergence
+E02 show vlan brief (Switch2 and Switch6)
+E03 show interfaces trunk (Switch4 and Switch5)
+E04 show etherchannel summary (all six switches or representative pairs)
+E05 show spanning-tree vlan 10 / root output (both sites)
+E06 show port-security interface Fa0/20 + learned sticky MAC
+E07 show ip interface brief (all five routers), direct WAN pings
+E08 Router3/4 subinterfaces and DHCP client addressing (all VLANs)
+E09 show standby brief (normal, failover, restored)
+E10 show ip dhcp binding (Router1/2 split scopes, Router3/4 VLAN scopes)
+E11 show ip ospf neighbor and routing table (Router0, branch routers)
+E12 Server0 IP configuration / HTTP / HTTPS / FTP status
+E13 show ip nat translations/statistics after user traffic
+E14 ACL counters + browser/FTP/ping PERMIT and DENY for each VLAN
+E15 SSH session established + show ip ssh (hide passwords)
+E16 EtherChannel member/link failover and STP convergence evidence
+E17 HSRP/OSPF WAN failover evidence and restored topology
+E18 Final saved topology and verification matrix
+
+Pending clarification — 10.10.10.0/24 & 20.20.20.0/24:
+If instructor confirms these are intended as simulated LAN/loopback networks,
+use the following OPTIONAL blocks only under that interpretation. They make the
+networks reachable via OSPF as router loopbacks, not physical PC networks.
+If instructor means actual client LANs, a separate VLAN/interface design is needed;
+these blocks are NOT a substitute. Do not add DHCP pools for nonexistent segments.
+--- Router1 | OPTIONAL loopback only after clarification ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Loopback10
+ip address 10.10.10.1 255.255.255.0
+ip ospf network point-to-point
+exit
+router ospf 10
+network 10.10.10.0 0.0.0.255 area 0
+exit
+end
+[END CLI]
+--- Router2 | OPTIONAL loopback only after clarification ---
+[BEGIN CLI — انسخ الأسطر التالية فقط]
+enable
+configure terminal
+interface Loopback20
+ip address 20.20.20.1 255.255.255.0
+ip ospf network point-to-point
+exit
+router ospf 10
+network 20.20.20.0 0.0.0.255 area 0
+exit
+end
+[END CLI]
+If these optional loopbacks need PAT, add the matching permit statements to ACL 1
+on Router0. They are not included in the base design. No AP or wireless design is
+specified for Laptop3/4/5; keep them disconnected until requirements are known.
+
+PDF visual specification for future documentation:
+A4 portrait; Tinos Bold 19/15/13 pt; Noto Naskh Arabic 12.3 pt RTL;
+Noto Serif English 12.3 pt LTR; DejaVu Sans Mono 10 pt for commands;
+tables 10 pt, captions 9 pt, headers/footers 8 pt; navy/teal and dark slate;
+light teal info, soft yellow technical notes, white page and thin teal dividers;
+numbered figures, embedded fonts, high-res screenshots, no unnecessary page breaks.
+
+END OF IMPLEMENTATION GUIDE — Actual simulation and verification remain required.
