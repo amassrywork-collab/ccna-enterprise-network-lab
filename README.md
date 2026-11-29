@@ -4,9 +4,30 @@ A Cisco Packet Tracer final project that models a multi-site enterprise network.
 
 **Author** · Ahmed Monir Almassi
 
-**Lab inventory** · 5 routers · 9 switches · 18 wired PCs · 1 server · 41 links
+![Lab inventory with 5 routers, 9 switches, 18 wired PCs, 1 server, and 41 links](docs/images/lab-inventory.svg)
 
-[Open the lab](#open-the-lab) · [View the topology](#network-design) · [Engineering notebook](docs/engineering-notebook.pdf) · [Validation checklist](docs/validation.md)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="#open-the-lab"><strong>Open the lab ↗</strong></a><br>
+      Load the <code>.pkt</code> and make a working copy.
+    </td>
+    <td width="50%" valign="top">
+      <a href="#network-design"><strong>Explore the topology ↗</strong></a><br>
+      Find the branches, WAN hub, and shared gateway.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/engineering-notebook.pdf"><strong>Read the engineering notebook ↗</strong></a><br>
+      Review the design, IOS examples, and screenshots.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/validation.md"><strong>Run the validation checklist ↗</strong></a><br>
+      Repeat baseline checks and failover tests.
+    </td>
+  </tr>
+</table>
 
 ## Open the lab
 
@@ -36,9 +57,28 @@ See [architecture and addressing](docs/architecture.md) for the subnet plan, ser
 
 ## Demonstrated results
 
-- Router0 formed four `FULL` OSPF adjacencies and learned two equal-cost paths to the shared HSRP LAN.
-- PC2 reached Server0 and logged into FTP. PC1 loaded the HTTP page, while its FTP and ICMP tests were denied. Router4 recorded ACL matches and Router0 showed active PAT translations.
-- Switch4 kept `Po1` operational when one member went down. Router2 took over the HSRP active role after Router1's LAN interface shut down, and Router1 recovered the role after restoration.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>OSPF routing</strong><br>
+      Router0 formed four <code>FULL</code> adjacencies and learned two equal-cost paths to the shared HSRP LAN.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Server access and PAT</strong><br>
+      PC2 reached Server0 and logged into FTP. PC1 loaded HTTP while its FTP and ICMP attempts were denied. Router4 logged ACL matches and Router0 showed active PAT translations.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>LACP link resilience</strong><br>
+      Switch4 kept <code>Po1</code> up after one member went down.
+    </td>
+    <td width="50%" valign="top">
+      <strong>HSRP gateway failover</strong><br>
+      Router2 became Active after Router1's LAN link went down. Router1 reclaimed the role when the link came back up.
+    </td>
+  </tr>
+</table>
 
 These results come from the supplied notebook screenshots. The [validation checklist](docs/validation.md) records the tested devices, limits of the evidence, and cases still open, including HTTPS and right-branch ACL tests.
 
